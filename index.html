@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi Berkas Guru - SMAN 1 Parung</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Caveat:wght@700&family=Great+Vibes&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,400&family=Sacramento&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        .font-signature-1 { font-family: 'Great Vibes', cursive; }
+        .font-signature-2 { font-family: 'Alex Brush', cursive; }
+        .font-signature-3 { font-family: 'Sacramento', cursive; }
+        .font-signature-4 { font-family: 'Caveat', cursive; }
+        .font-sans-doc { font-family: 'Montserrat', sans-serif; }
+        #draggable-signature, #draggable-stamp { cursor: move; user-select: none; touch-action: none; }
+        #signature-pad { touch-action: none; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col font-sans-doc pb-28">
+
+    <!-- Loading -->
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-900/80 z-50 flex flex-col items-center justify-center text-white transition-opacity duration-300">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-2xl flex flex-col items-center max-w-xs text-center space-y-4">
+            <div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+            <div>
+                <h3 class="font-bold text-md" id="loading-title">Sinkronisasi Data...</h3>
+                <p class="text-xs text-slate-400 mt-1" id="loading-subtitle">Menghubungkan ke database Google Sheets</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast-notif" class="fixed bottom-24 right-4 z-[80] transform translate-y-12 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 text-white text-xs px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 max-w-sm">
+        <i data-lucide="info" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toast-text"></span>
+    </div>
+
+    <header class="bg-white border-b border-slate-200 py-5 px-6 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto flex items-center gap-3">
+            <div class="bg-emerald-600 p-2 rounded-lg text-white"><i data-lucide="shield-check" class="w-6 h-6"></i></div>
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-900">Portal E-Pengesahan & Berkas SMAN 1 Parung</h1>
+                <p class="text-xs text-slate-500">Pengesahan modul ajar & arsip berkas guru terintegrasi Google Sheets</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 w-full">
+
+        <!-- Panel kiri -->
+        <section class="lg:col-span-5 space-y-5 h-fit">
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+                <div>
+                    <label class="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                        <span class="flex items-center justify-center w-5 h-5 bg-emerald-100 text-emerald-700 text-xs rounded-full font-bold">1</span>
+                        Pilih Sumber Dokumen Berkas
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setDocumentSource('system')" id="btn-src-system" class="p-3 rounded-xl text-left transition-all font-semibold">
+                            <i data-lucide="layout" class="w-5 h-5 mb-1 text-emerald-600"></i>
+                            <span class="block text-sm font-bold">Templat Sistem</span>
+                            <span class="block text-[11px] text-slate-500">Kop SMAN 1 Parung</span>
+                        </button>
+                        <button onclick="setDocumentSource('custom')" id="btn-src-custom" class="p-3 rounded-xl text-left transition-all font-semibold">
+                            <i data-lucide="upload-cloud" class="w-5 h-5 mb-1 text-slate-500"></i>
+                            <span class="block text-sm font-bold">Unggah Berkas</span>
+                            <span class="block text-[11px] text-slate-500">Ganti dengan gambar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="section-upload-file" class="hidden bg-indigo-50 border border-indigo-100 p-3.5 rounded-xl space-y-2">
+                    <label class="block text-xs font-bold text-indigo-800 uppercase tracking-wide">Unggah Gambar Dokumen</label>
+                    <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-indigo-300 rounded-lg cursor-pointer bg-white hover:bg-slate-50">
+                        <i data-lucide="image" class="w-6 h-6 text-indigo-500 mb-1"></i>
+                        <p class="text-xs text-slate-600"><span class="font-semibold">Klik untuk unggah</span></p>
+                        <p class="text-[10px] text-slate-400">PNG, JPG atau JPEG</p>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleCustomDocUpload(event)" />
+                    </label>
+                    <div id="custom-file-status" class="text-xs text-indigo-700 font-medium hidden items-center gap-1">
+                        <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Dimuat: <span id="custom-file-name" class="underline font-semibold"></span>
+                    </div>
+                </div>
+
+                <div class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                    <label class="block text-xs font-bold text-slate-500 tracking-wide uppercase">Detail Pengesahan Modul Ajar</label>
+                    <div>
+                        <label class="block text-[11px] text-slate-500 mb-0.5">Nama Lengkap Guru</label>
+                        <select id="select-guru-utama" onchange="selectTeacher(this.value)" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium"></select>
+                        <input type="hidden" id="input-nama">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-0.5">Mata Pelajaran / Kelas</label>
+                            <div id="subject-field-wrapper">
+                                <input type="text" id="input-kelas" oninput="updatePreview()" placeholder="Pilih guru..." class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-0.5">Tanggal Pengesahan (Terkunci)</label>
+                            <input type="date" id="input-tanggal" readonly class="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-100 text-slate-500 text-sm cursor-not-allowed font-semibold">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-0.5">Tahun Ajaran / Semester</label>
+                            <input type="text" id="input-periode" oninput="updatePreview()" placeholder="2026/2027 - Ganjil" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-0.5">NIP Guru</label>
+                            <input type="text" id="input-nip-guru" readonly class="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-100 text-slate-500 text-sm cursor-not-allowed font-semibold">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                            <span class="flex items-center justify-center w-5 h-5 bg-emerald-100 text-emerald-700 text-xs rounded-full font-bold">2</span>
+                            Tanda Tangan Kepsek
+                        </label>
+                        <div class="flex bg-slate-100 p-1 rounded-lg gap-1">
+                            <button onclick="toggleSignatureMethod('draw')" id="btn-method-draw" class="px-3 py-1 text-xs font-semibold rounded-md transition-all">Lukis Langsung</button>
+                            <button onclick="toggleSignatureMethod('type')" id="btn-method-type" class="px-3 py-1 text-xs font-semibold rounded-md transition-all">Tulis Otomatis</button>
+                        </div>
+                    </div>
+
+                    <div id="section-signature-draw" class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-500">Silakan tanda tangan di bawah:</span>
+                            <button onclick="clearSignaturePad()" class="text-xs text-red-500 hover:text-red-700 font-semibold flex items-center gap-1">
+                                <i data-lucide="eraser" class="w-3 h-3"></i> Bersihkan
+                            </button>
+                        </div>
+                        <div class="border-2 border-dashed border-emerald-200 rounded-xl overflow-hidden bg-slate-50 relative h-36">
+                            <canvas id="signature-pad" class="absolute inset-0 w-full h-full cursor-crosshair bg-white"></canvas>
+                        </div>
+                    </div>
+
+                    <div id="section-signature-type" class="space-y-3 hidden">
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">Pilih Gaya Kaligrafi</label>
+                            <div class="grid grid-cols-2 gap-2" id="font-buttons">
+                                <button onclick="selectSignatureFont(1)" id="btn-font-1" class="p-2 rounded-lg text-center transition-all font-semibold"><span class="font-signature-1 text-xl block">Kepsek</span><span class="text-[10px] text-slate-400 block mt-1">Elegan</span></button>
+                                <button onclick="selectSignatureFont(2)" id="btn-font-2" class="p-2 rounded-lg text-center transition-all font-semibold"><span class="font-signature-2 text-xl block">Kepsek</span><span class="text-[10px] text-slate-400 block mt-1">Klasik</span></button>
+                                <button onclick="selectSignatureFont(3)" id="btn-font-3" class="p-2 rounded-lg text-center transition-all font-semibold"><span class="font-signature-3 text-xl block">Kepsek</span><span class="text-[10px] text-slate-400 block mt-1">Ekspresif</span></button>
+                                <button onclick="selectSignatureFont(4)" id="btn-font-4" class="p-2 rounded-lg text-center transition-all font-semibold"><span class="font-signature-4 text-xl block">Kepsek</span><span class="text-[10px] text-slate-400 block mt-1">Kasual</span></button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 mb-1">Nama / Inisial Tanda Tangan</label>
+                            <input type="text" id="input-signature-name" oninput="updateTypedSignature()" placeholder="Ketik nama untuk tanda tangan" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 pt-4 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                            <span class="flex items-center justify-center w-5 h-5 bg-emerald-100 text-emerald-700 text-xs rounded-full font-bold">3</span>
+                            Tambahkan Stempel Resmi
+                        </label>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="toggle-stamp" onchange="toggleStampFeature()" class="sr-only peer" disabled>
+                            <div class="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600 peer-disabled:bg-slate-100 peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                        </label>
+                    </div>
+                    <div id="stamp-warning-msg" class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex gap-2.5">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                        <p class="text-[11px] text-amber-800 leading-relaxed">Stempel belum diunggah Admin. Masuk ke <strong>Admin Panel</strong> untuk mengunggah stempel sekolah.</p>
+                    </div>
+                    <div id="section-stamp-options" class="hidden bg-slate-50 p-3.5 rounded-xl border border-slate-100 items-center gap-3">
+                        <div class="w-12 h-12 border border-slate-200 bg-white rounded p-1 flex items-center justify-center overflow-hidden">
+                            <img id="main-panel-stamp-thumbnail" class="max-w-full max-h-full object-contain" src="" alt="Stempel">
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-slate-700 block">Stempel Sekolah Resmi</span>
+                            <span class="text-[10px] text-slate-400 block">Geser stempel pada dokumen di sebelah kanan</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i data-lucide="folder-open" class="text-blue-600 w-4 h-4"></i> Arsip Berkas Guru Terkait</h3>
+                    <span id="arsip-doc-count" class="bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full">0 Berkas</span>
+                </div>
+                <select id="arsip-kategori-filter" onchange="fetchTeacherDocuments()" class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 bg-white font-medium text-slate-700"></select>
+                <div id="arsip-result-list" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <p class="text-xs text-slate-400 italic text-center py-4">Pilih guru dan kategori berkas.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Panel kanan: pratinjau -->
+        <section class="lg:col-span-7 flex flex-col items-center justify-start">
+            <div class="w-full bg-slate-200 rounded-2xl p-4 md:p-6 border border-slate-300 shadow-inner flex justify-start md:justify-center overflow-auto min-h-[550px]">
+                <div id="document-paper" class="bg-white w-[595px] h-[842px] shrink-0 shadow-2xl relative p-12 flex flex-col justify-between overflow-hidden select-none font-sans-doc">
+
+                    <div id="custom-document-view" class="absolute inset-0 hidden z-0">
+                        <img id="custom-doc-img-preview" class="w-full h-full object-contain" src="" alt="Berkas Kustom">
+                    </div>
+
+                    <div id="content-system-doc" class="h-full flex flex-col justify-between text-left py-2 relative z-10">
+                        <div class="border-b-4 border-double border-slate-800 pb-3 flex items-center justify-between gap-4 text-center">
+                            <div class="w-14 h-16 flex items-center justify-center shrink-0"><img id="logo-prov-preview" class="max-w-full max-h-full object-contain hidden" src="" alt="Logo Jabar"></div>
+                            <div class="flex-1 text-center">
+                                <h2 class="text-[11px] font-extrabold tracking-wider text-slate-950 uppercase leading-tight">PEMERINTAH PROVINSI JAWA BARAT</h2>
+                                <h3 class="text-xs font-bold text-slate-900 uppercase leading-tight">DINAS PENDIDIKAN</h3>
+                                <h3 class="text-sm font-extrabold text-slate-900 uppercase tracking-wide leading-snug">SMA NEGERI 1 PARUNG</h3>
+                                <p class="text-[8px] text-slate-600 font-medium mt-0.5">Jalan Waru Jaya Nomor 17, Waru Jaya, Parung, Bogor 16330 | Telp: (0251) 8541063</p>
+                                <p class="text-[8px] text-slate-500">Laman: sman1parungbogor.sch.id, Pos-el: smanparung@yahoo.com</p>
+                                <p class="text-[8px] text-slate-500 font-semibold">NSS: 301020210051 | NPSN: 20200602</p>
+                            </div>
+                            <div class="w-14 h-16 flex items-center justify-center shrink-0"><img id="logo-smun-preview" class="max-w-full max-h-full object-contain hidden" src="" alt="Logo SMAN 1 Parung"></div>
+                        </div>
+
+                        <div class="my-3 space-y-3 text-xs text-slate-700 leading-relaxed flex-1 flex flex-col justify-center">
+                            <div class="text-center space-y-0.5 mb-4">
+                                <h3 class="text-sm font-bold text-slate-900 underline uppercase tracking-wide">LEMBAR PENGESAHAN MODUL AJAR</h3>
+                                <p class="text-[9px] text-slate-400">Tahun Pelajaran / Kurikulum Merdeka</p>
+                            </div>
+                            <p>Setelah dilakukan verifikasi dan validasi terhadap susunan, komponen, serta kelengkapan materi ajar yang diajukan, Kepala Sekolah menyatakan sah dan menyetujui Modul Ajar berikut:</p>
+                            <div class="pl-4 py-2 border-l-2 border-emerald-500 bg-slate-50 space-y-1.5 my-2">
+                                <div class="grid grid-cols-4"><span class="font-semibold text-slate-600">Nama Guru</span><span class="col-span-3 text-slate-900 font-bold">: <span id="prev-rpp-name">Nama Guru</span></span></div>
+                                <div class="grid grid-cols-4"><span class="font-semibold text-slate-600">NIP Guru</span><span class="col-span-3 text-slate-900">: <span id="prev-rpp-nip-guru">-</span></span></div>
+                                <div class="grid grid-cols-4"><span class="font-semibold text-slate-600">Mata Pelajaran</span><span class="col-span-3 text-slate-900 font-medium">: <span id="prev-rpp-class">Mata Pelajaran</span></span></div>
+                                <div class="grid grid-cols-4"><span class="font-semibold text-slate-600">Tahun Ajaran</span><span class="col-span-3 text-slate-900">: <span id="prev-rpp-periode">Periode</span></span></div>
+                            </div>
+                            <p>Modul Ajar ini dinyatakan sah dan layak untuk dipergunakan sebagai pedoman pelaksanaan proses pembelajaran di lingkungan SMA Negeri 1 Parung.</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 mt-2 pt-2 border-t border-dashed border-slate-200">
+                            <div>
+                                <p class="text-[10px] text-transparent select-none">.</p>
+                                <p class="text-[10px] text-slate-500 font-medium">Mengesahkan,</p>
+                                <p class="text-[10px] text-slate-500 font-medium">Kepala Sekolah,</p>
+                                <div class="mt-14">
+                                    <p class="text-xs font-bold text-slate-800" id="prev-rpp-signer">Kepala Sekolah</p>
+                                    <p class="text-[10px] text-slate-500" id="prev-rpp-signer-nip">NIP. -</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p id="prev-rpp-date" class="text-[10px] text-slate-600 font-medium">Bogor, -</p>
+                                <p class="text-[10px] text-slate-500 font-medium">Penyusun Modul,</p>
+                                <p class="text-[10px] text-slate-500">Guru Mata Pelajaran,</p>
+                                <div class="mt-14">
+                                    <p class="text-xs font-bold text-slate-800" id="prev-rpp-teacher-sign">Nama Guru</p>
+                                    <p class="text-[10px] text-slate-500" id="prev-rpp-teacher-nip">NIP. -</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="draggable-signature" class="absolute z-30 w-36 h-20 border border-dashed border-emerald-400 bg-emerald-50/40 rounded flex items-center justify-center" style="left:40px; top:682px;">
+                        <span class="drag-label text-[8px] text-emerald-800 absolute top-0 left-0 bg-emerald-200 px-1 rounded-br pointer-events-none">Geser</span>
+                        <div id="signature-element-wrapper" class="w-full h-full flex items-center justify-center p-1 pointer-events-none"></div>
+                    </div>
+
+                    <div id="draggable-stamp" class="absolute z-30 w-24 h-24 border border-dashed border-purple-400 bg-purple-50/20 rounded flex items-center justify-center hidden" style="left:150px; top:660px;">
+                        <span class="drag-label text-[8px] text-purple-800 absolute top-0 left-0 bg-purple-200 px-1 rounded-br pointer-events-none">Stempel</span>
+                        <div id="stamp-element-wrapper" class="w-full h-full p-1.5 flex items-center justify-center pointer-events-none"></div>
+                    </div>
+                </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2 flex items-center gap-1">
+                <i data-lucide="info" class="w-3.5 h-3.5"></i> Seret kotak tanda tangan (hijau) dan stempel (ungu) ke posisi yang diinginkan. Hasil unduhan sama persis dengan pratinjau.
+            </p>
+        </section>
+    </main>
+
+    <!-- Gerbang Admin -->
+    <div id="admin-gate-modal" class="fixed inset-0 bg-slate-900/70 z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-100 text-indigo-700 p-2 rounded-lg"><i data-lucide="lock" class="w-5 h-5"></i></div>
+                <div>
+                    <h3 class="font-bold text-slate-800 text-sm">Akses Admin Panel</h3>
+                    <p class="text-[11px] text-slate-500">Masukkan kata sandi admin</p>
+                </div>
+            </div>
+            <input type="password" id="admin-gate-password" placeholder="Kata sandi" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="if(event.key==='Enter'){verifyAdminGate();}">
+            <p id="admin-gate-error" class="text-[11px] text-red-500 hidden">Kata sandi salah. Silakan coba lagi.</p>
+            <div class="flex gap-2">
+                <button onclick="closeAdminGate()" class="flex-1 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                <button id="admin-gate-submit" onclick="verifyAdminGate()" class="flex-1 px-3 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Masuk</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-panel-backdrop" onclick="toggleAdminPanel()" class="fixed inset-0 bg-slate-900/50 z-[65] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+    <aside id="admin-panel-sidebar" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-white z-[70] shadow-2xl translate-x-full transition-transform duration-300 overflow-y-auto">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+            <h2 class="font-bold text-slate-800 flex items-center gap-2 text-sm"><i data-lucide="settings" class="w-4 h-4 text-indigo-600"></i> Admin Panel</h2>
+            <button onclick="toggleAdminPanel()" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-5 space-y-6">
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Profil Kepala Sekolah</h3>
+                <div><label class="block text-[11px] text-slate-500 mb-0.5">Nama Kepala Sekolah</label><input type="text" id="admin-kepsek-name" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                <div><label class="block text-[11px] text-slate-500 mb-0.5">NIP Kepala Sekolah</label><input type="text" id="admin-kepsek-nip" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></div>
+                <button onclick="saveKepsekConfigFromAdmin()" class="w-full px-3 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">Simpan Profil</button>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Logo & Stempel</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-lg h-20 cursor-pointer bg-white hover:bg-slate-50">
+                        <i data-lucide="upload" class="w-4 h-4 text-slate-400 mb-1"></i><span class="text-[10px] text-slate-500 font-semibold">Logo Provinsi</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="uploadAsset(event,'logoKiriSrc','Logo Provinsi')">
+                    </label>
+                    <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-lg h-20 cursor-pointer bg-white hover:bg-slate-50">
+                        <i data-lucide="upload" class="w-4 h-4 text-slate-400 mb-1"></i><span class="text-[10px] text-slate-500 font-semibold">Logo Sekolah</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="uploadAsset(event,'logoKananSrc','Logo Sekolah')">
+                    </label>
+                </div>
+                <div id="admin-stamp-preview-container" class="hidden items-center gap-3 bg-white border border-slate-200 rounded-lg p-2">
+                    <img id="admin-stamp-preview" class="w-10 h-10 object-contain" src="" alt="Stempel"><span class="text-[10px] text-slate-500">Stempel sekolah aktif</span>
+                </div>
+                <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-lg h-16 cursor-pointer bg-white hover:bg-slate-50">
+                    <i data-lucide="stamp" class="w-4 h-4 text-slate-400 mb-1"></i><span class="text-[10px] text-slate-500 font-semibold">Unggah Stempel Sekolah (PNG transparan)</span>
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadAsset(event,'stampSrc','Stempel')">
+                </label>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Daftar Guru</h3>
+                    <span id="teacher-count" class="text-[10px] bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-full">0 Guru</span>
+                </div>
+                <div class="flex border-b border-slate-200">
+                    <button id="btn-input-single" onclick="toggleTeacherInputMode('single')" class="flex-1 pb-1 text-xs font-bold">Tambah Satu</button>
+                    <button id="btn-input-bulk" onclick="toggleTeacherInputMode('bulk')" class="flex-1 pb-1 text-xs font-bold">Impor Banyak</button>
+                </div>
+                <div id="form-teacher-single" class="space-y-2">
+                    <input type="text" id="admin-add-teacher-name" placeholder="Nama Guru" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="admin-add-teacher-nip" placeholder="NIP Guru" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="text" id="admin-add-teacher-subject" placeholder="Mata Pelajaran (pisahkan dengan | bila lebih dari satu)" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button onclick="addTeacherFromAdmin()" class="w-full px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Tambah Guru</button>
+                </div>
+                <div id="form-teacher-bulk" class="space-y-2 hidden">
+                    <textarea id="admin-bulk-teachers-input" rows="4" placeholder="Satu guru per baris:&#10;Nama; NIP; Mapel1|Mapel2&#10;(boleh tempel dari Excel/Sheets)" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    <button onclick="addBulkTeachersFromAdmin()" class="w-full px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Impor Semua</button>
+                </div>
+                <div id="admin-teachers-list" class="divide-y divide-slate-100 max-h-56 overflow-y-auto border border-slate-100 rounded-lg bg-white"></div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-3">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Riwayat Pengesahan</h3>
+                <div id="admin-history-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bar aksi -->
+    <div class="fixed bottom-0 left-0 right-0 z-40 bg-white/80 backdrop-blur-md border-t border-slate-200 py-4 px-6 shadow-[0_-8px_30px_rgba(0,0,0,0.08)]">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="hidden md:flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span>Tentukan posisi tanda tangan & stempel sebelum melakukan pengesahan resmi.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-center sm:justify-end">
+                <button onclick="resetApp()" class="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset</button>
+                <button onclick="openAdminGate()" class="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl border border-indigo-100"><i data-lucide="lock" class="w-3.5 h-3.5"></i> Admin Panel</button>
+                <button onclick="downloadDocumentLocal()" class="flex items-center gap-1.5 px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm"><i data-lucide="download" class="w-4 h-4"></i> Unduh PNG</button>
+                <button onclick="approveDocumentAction()" class="flex items-center gap-1.5 px-5 py-3 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md"><i data-lucide="check-circle" class="w-4 h-4"></i> Sahkan Dokumen</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+// =============================================================================
+// KONFIGURASI
+// =============================================================================
+const API_URL = "https://script.google.com/macros/s/AKfycby-3TioKUBqQ-lgD9r5oqzEH7c5Tn30oRI4e8ZhHRigTQ_T9KP5rFT9NK_dSm9IdkfF/exec";
+const KATEGORI_BERKAS = ["Perangkat Pembelajaran", "SK Pembagian Tugas", "Sertifikat Pelatihan", "Dokumen Kepegawaian", "Arsip Lainnya"];
+
+// =============================================================================
+// UTILITAS
+// =============================================================================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+const refreshIcons = () => { if (window.lucide) lucide.createIcons(); };
+
+async function api(action, payload = {}) {
+    // text/plain menghindari preflight CORS pada Google Apps Script
+    const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, ...payload }),
+        redirect: 'follow'
+    });
+    if (!res.ok) throw new Error('Server mengembalikan status ' + res.status);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Permintaan gagal.');
+    return data;
+}
+
+let toastTimer;
+function showToast(message, type = 'info') {
+    const toast = $('toast-notif');
+    $('toast-text').innerText = message;
+    toast.classList.remove('opacity-0', 'translate-y-12');
+    toast.classList.toggle('bg-red-700', type === 'error');
+    toast.classList.toggle('bg-slate-900', type !== 'error');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-12'), 3500);
+}
+
+function setLoading(on, title, subtitle) {
+    if (title) $('loading-title').innerText = title;
+    if (subtitle) $('loading-subtitle').innerText = subtitle;
+    $('loading-overlay').classList.toggle('opacity-0', !on);
+    $('loading-overlay').classList.toggle('pointer-events-none', !on);
+}
+
+function formatDateIndonesia(s) {
+    if (!s) return '';
+    const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const [y, m, d] = s.split('-').map(Number);
+    return `Bogor, ${d} ${bulan[m - 1]} ${y}`;
+}
+
+function setDefaultDate() {
+    const t = new Date();
+    $('input-tanggal').value = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+
+// Perkecil gambar sebelum disimpan (batas sel Google Sheets & ukuran request)
+function fileToResizedDataURL(file, maxSide) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file.'));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('File bukan gambar yang valid.'));
+            img.onload = () => {
+                const r = Math.min(1, maxSide / Math.max(img.width, img.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.width * r);
+                c.height = Math.round(img.height * r);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                resolve(c.toDataURL('image/png'));
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+// =============================================================================
+// STATE
+// =============================================================================
+let documentSource = 'system';
+let currentMethod = 'draw';
+let selectedFontIndex = 1;
+let adminPassword = null;
+let isStampActive = false;
+let uploadedStampSrc = '';
+let logoKiriSrc = '', logoKananSrc = '';
+let customDocImageSrc = '';
+let adminConfig = { kepsekName: 'Drs. H. Mulyana, M.Pd.', kepsekNip: '19710314 199802 1 002' };
+let teachers = [];
+let signedDocumentsLog = [];
+let padHasInk = false, isDrawing = false, lastX = 0, lastY = 0;
+
+const canvasPad = $('signature-pad');
+const ctxPad = canvasPad.getContext('2d');
+const docPaper = $('document-paper');
+const dragSig = $('draggable-signature');
+const dragStamp = $('draggable-stamp');
+
+const ACTIVE_BTN = 'border-2 border-emerald-600 bg-emerald-50/50 text-emerald-700';
+const IDLE_BTN = 'border border-slate-200 hover:bg-slate-50';
+
+// =============================================================================
+// PRATINJAU DOKUMEN
+// =============================================================================
+function updateLogoPreviews() {
+    [['logo-prov-preview', logoKiriSrc], ['logo-smun-preview', logoKananSrc]].forEach(([id, src]) => {
+        const el = $(id);
+        if (src) { el.src = src; el.classList.remove('hidden'); } else { el.classList.add('hidden'); }
+    });
+}
+
+function updatePreview() {
+    const val = (id, fb) => ($(id) && $(id).value) ? $(id).value : fb;
+    const nama = val('input-nama', 'Nama Guru');
+    const nip = val('input-nip-guru', '-');
+    $('prev-rpp-name').innerText = nama;
+    $('prev-rpp-nip-guru').innerText = nip;
+    $('prev-rpp-class').innerText = val('input-kelas', 'Mata Pelajaran');
+    $('prev-rpp-periode').innerText = val('input-periode', 'Periode');
+    $('prev-rpp-signer').innerText = adminConfig.kepsekName || 'Kepala Sekolah';
+    $('prev-rpp-signer-nip').innerText = 'NIP. ' + (adminConfig.kepsekNip || '-');
+    $('prev-rpp-teacher-sign').innerText = nama;
+    $('prev-rpp-teacher-nip').innerText = 'NIP. ' + nip;
+    $('prev-rpp-date').innerText = formatDateIndonesia($('input-tanggal').value) || 'Bogor, -';
+
+    if (currentMethod === 'type') updateTypedSignature();
+
+    $('stamp-element-wrapper').innerHTML = (isStampActive && uploadedStampSrc)
+        ? `<img src="${uploadedStampSrc}" class="max-w-full max-h-full object-contain" alt="Stempel">` : '';
+}
+
+function setDocumentSource(source) {
+    documentSource = source;
+    $('section-upload-file').classList.toggle('hidden', source === 'system');
+    $('content-system-doc').classList.toggle('hidden', source !== 'system');
+    $('custom-document-view').classList.toggle('hidden', source === 'system');
+    $('btn-src-system').className = 'p-3 rounded-xl text-left transition-all font-semibold ' + (source === 'system' ? ACTIVE_BTN : IDLE_BTN);
+    $('btn-src-custom').className = 'p-3 rounded-xl text-left transition-all font-semibold ' + (source === 'custom' ? ACTIVE_BTN : IDLE_BTN);
+}
+
+async function handleCustomDocUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+        customDocImageSrc = await fileToResizedDataURL(file, 1800);
+        $('custom-doc-img-preview').src = customDocImageSrc;
+        $('custom-file-name').innerText = file.name;
+        $('custom-file-status').classList.remove('hidden');
+        $('custom-file-status').classList.add('flex');
+    } catch (e) { showToast(e.message, 'error'); }
+}
+
+// =============================================================================
+// TANDA TANGAN
+// =============================================================================
+function toggleSignatureMethod(method) {
+    currentMethod = method;
+    $('section-signature-type').classList.toggle('hidden', method !== 'type');
+    $('section-signature-draw').classList.toggle('hidden', method === 'type');
+    const on = 'px-3 py-1 text-xs font-semibold rounded-md transition-all bg-white text-emerald-800 shadow-sm';
+    const off = 'px-3 py-1 text-xs font-semibold rounded-md transition-all text-slate-600 hover:text-slate-950';
+    $('btn-method-draw').className = method === 'draw' ? on : off;
+    $('btn-method-type').className = method === 'type' ? on : off;
+    if (method === 'draw') { setTimeout(() => { resizeCanvasPad(); syncDrawingToTemplate(true); }, 50); }
+    else { updateTypedSignature(); }
+}
+
+function selectSignatureFont(i) {
+    selectedFontIndex = i;
+    for (let k = 1; k <= 4; k++) {
+        $(`btn-font-${k}`).className = 'p-2 rounded-lg text-center transition-all font-semibold ' + (k === i ? ACTIVE_BTN : IDLE_BTN);
+    }
+    updateTypedSignature();
+}
+
+function updateTypedSignature() {
+    const name = $('input-signature-name').value.trim() || adminConfig.kepsekName || 'Kepala Sekolah';
+    $('signature-element-wrapper').innerHTML =
+        `<span class="font-signature-${selectedFontIndex} text-3xl text-slate-900 leading-none whitespace-nowrap">${esc(name)}</span>`;
+}
+
+function resizeCanvasPad() {
+    const rect = canvasPad.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    if (canvasPad.width === w && canvasPad.height === h) return;
+    // pertahankan coretan saat ukuran berubah (mis. layar HP berputar / address bar)
+    let backup = null;
+    if (padHasInk && canvasPad.width > 0) {
+        backup = document.createElement('canvas');
+        backup.width = canvasPad.width; backup.height = canvasPad.height;
+        backup.getContext('2d').drawImage(canvasPad, 0, 0);
+    }
+    canvasPad.width = w; canvasPad.height = h;
+    ctxPad.strokeStyle = '#1e3a8a'; ctxPad.lineWidth = 3; ctxPad.lineCap = 'round'; ctxPad.lineJoin = 'round';
+    if (backup) ctxPad.drawImage(backup, 0, 0);
+}
+
+function padPos(e) {
+    const r = canvasPad.getBoundingClientRect();
+    return [(e.clientX - r.left) * (canvasPad.width / r.width), (e.clientY - r.top) * (canvasPad.height / r.height)];
+}
+
+function setupSignaturePad() {
+    canvasPad.addEventListener('pointerdown', (e) => {
+        isDrawing = true; padHasInk = true;
+        canvasPad.setPointerCapture(e.pointerId);
+        [lastX, lastY] = padPos(e);
+        ctxPad.beginPath(); ctxPad.moveTo(lastX, lastY); ctxPad.lineTo(lastX + 0.01, lastY + 0.01); ctxPad.stroke();
+    });
+    canvasPad.addEventListener('pointermove', (e) => {
+        if (!isDrawing) return;
+        const [x, y] = padPos(e);
+        ctxPad.beginPath(); ctxPad.moveTo(lastX, lastY); ctxPad.lineTo(x, y); ctxPad.stroke();
+        [lastX, lastY] = [x, y];
+    });
+    const end = () => { if (!isDrawing) return; isDrawing = false; syncDrawingToTemplate(true); };
+    canvasPad.addEventListener('pointerup', end);
+    canvasPad.addEventListener('pointercancel', end);
+}
+
+function clearSignaturePad() {
+    ctxPad.clearRect(0, 0, canvasPad.width, canvasPad.height);
+    padHasInk = false;
+    syncDrawingToTemplate(true);
+}
+
+// Potong area kosong di sekitar coretan agar rasio tanda tangan tidak gepeng
+function cropInk(canvas) {
+    const { width: w, height: h } = canvas;
+    const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            if (data[(y * w + x) * 4 + 3] > 10) {
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (y < minY) minY = y; if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (maxX < 0) return null;
+    const pad = 6;
+    minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+    maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+    const out = document.createElement('canvas');
+    out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+    out.getContext('2d').drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+    return out.toDataURL('image/png');
+}
+
+function syncDrawingToTemplate(crop) {
+    if (currentMethod !== 'draw') return;
+    const wrapper = $('signature-element-wrapper');
+    if (!padHasInk) {
+        wrapper.innerHTML = '<span class="text-[10px] text-slate-300 italic">Lukis di papan</span>';
+        return;
+    }
+    const src = (crop && cropInk(canvasPad)) || canvasPad.toDataURL('image/png');
+    wrapper.innerHTML = `<img src="${src}" class="max-w-full max-h-full object-contain" alt="Tanda tangan">`;
+}
+
+// =============================================================================
+// DRAG & DROP (tanda tangan + stempel)
+// =============================================================================
+function makeDraggable(el) {
+    let active = false, sx, sy, ol, ot;
+    el.addEventListener('pointerdown', (e) => {
+        active = true; el.setPointerCapture(e.pointerId);
+        sx = e.clientX; sy = e.clientY; ol = el.offsetLeft; ot = el.offsetTop;
+        e.preventDefault();
+    });
+    el.addEventListener('pointermove', (e) => {
+        if (!active) return;
+        el.style.left = clamp(ol + e.clientX - sx, 0, docPaper.offsetWidth - el.offsetWidth) + 'px';
+        el.style.top = clamp(ot + e.clientY - sy, 0, docPaper.offsetHeight - el.offsetHeight) + 'px';
+    });
+    const end = () => { active = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+}
+
+// =============================================================================
+// STEMPEL
+// =============================================================================
+function updateStampAvailability() {
+    const toggle = $('toggle-stamp');
+    if (uploadedStampSrc) {
+        toggle.removeAttribute('disabled');
+        $('stamp-warning-msg').classList.add('hidden');
+        $('main-panel-stamp-thumbnail').src = uploadedStampSrc;
+        $('admin-stamp-preview').src = uploadedStampSrc;
+        $('admin-stamp-preview-container').classList.remove('hidden');
+        $('admin-stamp-preview-container').classList.add('flex');
+    } else {
+        toggle.setAttribute('disabled', 'true');
+        toggle.checked = false;
+        isStampActive = false;
+        $('stamp-warning-msg').classList.remove('hidden');
+        dragStamp.classList.add('hidden');
+        $('section-stamp-options').classList.add('hidden');
+    }
+}
+
+function toggleStampFeature() {
+    isStampActive = $('toggle-stamp').checked;
+    dragStamp.classList.toggle('hidden', !isStampActive);
+    $('section-stamp-options').classList.toggle('hidden', !isStampActive);
+    $('section-stamp-options').classList.toggle('flex', isStampActive);
+    updatePreview();
+}
+
+// =============================================================================
+// GURU
+// =============================================================================
+function populateMainTeacherDropdown() {
+    const dd = $('select-guru-utama');
+    dd.innerHTML = teachers.length
+        ? teachers.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')
+        : '<option value="">Tidak ada data guru</option>';
+}
+
+function selectTeacher(id) {
+    const t = teachers.find((x) => String(x.id) === String(id));
+    if (!t) return;
+    $('select-guru-utama').value = t.id;
+    $('input-nama').value = t.name;
+    $('input-nip-guru').value = t.nip;
+
+    const subjects = (Array.isArray(t.subject) ? t.subject : [t.subject]).filter(Boolean);
+    $('subject-field-wrapper').innerHTML = subjects.length > 1
+        ? `<select id="input-kelas" onchange="updatePreview()" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white font-medium">${subjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}</select>`
+        : `<input type="text" id="input-kelas" readonly value="${esc(subjects[0] || '')}" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-100 text-slate-700 text-sm cursor-not-allowed font-medium">`;
+
+    updatePreview();
+    fetchTeacherDocuments();
+    if (!$('admin-panel-sidebar').classList.contains('translate-x-full')) toggleAdminPanel();
+}
+
+function toggleTeacherInputMode(mode) {
+    const on = 'flex-1 pb-1 text-xs font-bold text-indigo-600 border-b-2 border-indigo-600';
+    const off = 'flex-1 pb-1 text-xs font-bold text-slate-400';
+    $('btn-input-single').className = mode === 'single' ? on : off;
+    $('btn-input-bulk').className = mode === 'bulk' ? on : off;
+    $('form-teacher-single').classList.toggle('hidden', mode !== 'single');
+    $('form-teacher-bulk').classList.toggle('hidden', mode !== 'bulk');
+}
+
+const nextTeacherId = () => teachers.reduce((m, t) => Math.max(m, Number(t.id) || 0), 0) + 1;
+
+async function persistTeachers() {
+    try { await api('saveTeachers', { password: adminPassword, teachers }); }
+    catch (e) { showToast('Gagal menyimpan daftar guru: ' + e.message, 'error'); }
+}
+
+async function addTeacherFromAdmin() {
+    const name = $('admin-add-teacher-name').value.trim();
+    const nip = $('admin-add-teacher-nip').value.trim() || '-';
+    const sub = $('admin-add-teacher-subject').value.trim();
+    if (!name || !sub) { showToast('Nama dan Mata Pelajaran wajib diisi.', 'error'); return; }
+    teachers.push({ id: nextTeacherId(), name, nip, subject: sub.split('|').map((s) => s.trim()).filter(Boolean), jabatan: 'Guru', email: '-' });
+    ['admin-add-teacher-name', 'admin-add-teacher-nip', 'admin-add-teacher-subject'].forEach((id) => { $(id).value = ''; });
+    renderTeachersList(); populateMainTeacherDropdown(); keepSelection();
+    await persistTeachers();
+    showToast('Guru berhasil ditambah!');
+}
+
+async function addBulkTeachersFromAdmin() {
+    const content = $('admin-bulk-teachers-input').value.trim();
+    if (!content) return;
+    let added = 0;
+    content.split('\n').forEach((line) => {
+        const l = line.trim();
+        if (!l) return;
+        const delim = l.includes('\t') ? '\t' : (l.includes(';') ? ';' : ',');
+        const p = l.split(delim).map((s) => s.trim());
+        if (!p[0]) return;
+        teachers.push({ id: nextTeacherId(), name: p[0], nip: p[1] || '-', subject: p[2] ? p[2].split('|').map((s) => s.trim()).filter(Boolean) : ['Mata Pelajaran'], jabatan: 'Guru', email: '-' });
+        added++;
+    });
+    $('admin-bulk-teachers-input').value = '';
+    renderTeachersList(); populateMainTeacherDropdown(); keepSelection(); toggleTeacherInputMode('single');
+    await persistTeachers();
+    showToast(`${added} guru berhasil diimpor!`);
+}
+
+async function deleteTeacher(id) {
+    if (!confirm('Hapus guru ini dari daftar?')) return;
+    teachers = teachers.filter((t) => t.id !== id);
+    renderTeachersList(); populateMainTeacherDropdown();
+    if (teachers.length) selectTeacher(teachers[0].id); else { $('input-nama').value = ''; $('input-nip-guru').value = ''; updatePreview(); }
+    await persistTeachers();
+    showToast('Data guru dihapus.');
+}
+
+function keepSelection() {
+    const cur = $('input-nama').value;
+    const t = teachers.find((x) => x.name === cur) || teachers[0];
+    if (t) { $('select-guru-utama').value = t.id; }
+}
+
+function renderTeachersList() {
+    $('teacher-count').innerText = `${teachers.length} Guru`;
+    const c = $('admin-teachers-list');
+    if (!teachers.length) { c.innerHTML = '<p class="text-xs text-slate-400 italic p-3 text-center">Belum ada daftar guru.</p>'; return; }
+    c.innerHTML = teachers.map((t) => `
+        <div class="flex items-center justify-between p-2.5 hover:bg-slate-50">
+            <button onclick="selectTeacher(${Number(t.id)})" class="flex-1 text-left text-xs text-slate-700">
+                <span class="block font-bold">${esc(t.name)}</span>
+                <span class="block text-[10px] text-slate-400">${esc((t.subject || []).join(', '))} (${esc(t.nip)})</span>
+            </button>
+            <button onclick="deleteTeacher(${Number(t.id)})" class="text-slate-300 hover:text-red-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>`).join('');
+    refreshIcons();
+}
+
+// =============================================================================
+// ARSIP BERKAS
+// =============================================================================
+function populateKategori() {
+    $('arsip-kategori-filter').innerHTML = '<option value="">-- Pilih Kategori Berkas --</option>' +
+        KATEGORI_BERKAS.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+}
+
+async function fetchTeacherDocuments() {
+    const nip = $('input-nip-guru').value;
+    const kategori = $('arsip-kategori-filter').value;
+    const box = $('arsip-result-list');
+    const badge = $('arsip-doc-count');
+    const info = (m) => { box.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">${m}</p>`; badge.textContent = '0 Berkas'; };
+
+    if (!nip || nip === '-') return info('Pilih guru terlebih dahulu.');
+    if (!kategori) return info('Pilih kategori berkas.');
+
+    box.innerHTML = '<div class="flex items-center justify-center py-4 gap-2 text-blue-600 text-xs font-semibold"><span class="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span> Mencari di Spreadsheet...</div>';
+    try {
+        const res = await api('getBerkasGuru', { nip, kategori });
+        const docs = res.docs || [];
+        if (!docs.length) return info('Tidak ada berkas pada kategori ini.');
+        badge.textContent = `${docs.length} Berkas`;
+        box.innerHTML = docs.map((d) => {
+            const ok = typeof d.linkBerkas === 'string' && /^https:\/\//.test(d.linkBerkas);
+            return `<div class="p-2 bg-slate-100/80 border border-slate-200 rounded-xl flex items-center justify-between gap-2 hover:border-blue-300">
+                <div class="flex-1 min-w-0">
+                    <span class="block text-xs font-semibold text-slate-800 truncate" title="${esc(d.namaBerkas)}">${esc(d.namaBerkas)}</span>
+                    <span class="block text-[10px] text-slate-400">Tanggal: ${esc(d.tanggal || '-')}</span>
+                </div>
+                ${ok ? `<a href="${esc(d.linkBerkas)}" target="_blank" rel="noopener noreferrer" class="shrink-0 p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg" title="Buka berkas"><i data-lucide="external-link" class="w-4 h-4"></i></a>` : '<span class="shrink-0 text-[10px] text-slate-400 italic">Tanpa link</span>'}
+            </div>`;
+        }).join('');
+        refreshIcons();
+    } catch (e) {
+        box.innerHTML = `<p class="text-xs text-red-500 text-center py-4">Gagal mengambil data: ${esc(e.message)}</p>`;
+    }
+}
+
+// =============================================================================
+// ADMIN
+// =============================================================================
+function toggleAdminPanel() {
+    const sb = $('admin-panel-sidebar'), bd = $('admin-panel-backdrop');
+    const open = sb.classList.contains('translate-x-full');
+    sb.classList.toggle('translate-x-full', !open);
+    bd.classList.toggle('opacity-0', !open);
+    bd.classList.toggle('pointer-events-none', !open);
+}
+
+function openAdminGate() {
+    if (adminPassword) { toggleAdminPanel(); return; }
+    $('admin-gate-error').classList.add('hidden');
+    $('admin-gate-password').value = '';
+    $('admin-gate-modal').classList.remove('hidden');
+    $('admin-gate-modal').classList.add('flex');
+    setTimeout(() => $('admin-gate-password').focus(), 100);
+}
+
+function closeAdminGate() {
+    $('admin-gate-modal').classList.add('hidden');
+    $('admin-gate-modal').classList.remove('flex');
+}
+
+async function verifyAdminGate() {
+    const pass = $('admin-gate-password').value;
+    if (!pass) return;
+    const btn = $('admin-gate-submit');
+    btn.disabled = true; btn.textContent = 'Memeriksa...';
+    try {
+        await api('adminLogin', { password: pass });   // diverifikasi di server
+        adminPassword = pass;
+        closeAdminGate();
+        $('admin-kepsek-name').value = adminConfig.kepsekName || '';
+        $('admin-kepsek-nip').value = adminConfig.kepsekNip || '';
+        toggleAdminPanel();
+        showToast('Berhasil masuk ke Admin Panel.');
+    } catch (e) {
+        $('admin-gate-error').textContent = e.message;
+        $('admin-gate-error').classList.remove('hidden');
+    } finally {
+        btn.disabled = false; btn.textContent = 'Masuk';
+    }
+}
+
+async function saveKepsekConfigFromAdmin() {
+    const name = $('admin-kepsek-name').value.trim();
+    const nip = $('admin-kepsek-nip').value.trim();
+    if (!name) { showToast('Nama Kepala Sekolah tidak boleh kosong.', 'error'); return; }
+    try {
+        await api('saveKepsekConfig', { password: adminPassword, name, nip });
+        adminConfig.kepsekName = name; adminConfig.kepsekNip = nip;
+        updatePreview();
+        showToast('Profil Kepala Sekolah berhasil disimpan!');
+    } catch (e) { showToast('Gagal menyimpan profil: ' + e.message, 'error'); }
+}
+
+async function uploadAsset(event, key, label) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setLoading(true, 'Menyimpan ' + label + '...', 'Mengunggah ke Google Sheets');
+    try {
+        const dataUrl = await fileToResizedDataURL(file, 600);
+        await api('saveAsset', { password: adminPassword, key, value: dataUrl });
+        if (key === 'logoKiriSrc') logoKiriSrc = dataUrl;
+        if (key === 'logoKananSrc') logoKananSrc = dataUrl;
+        if (key === 'stampSrc') uploadedStampSrc = dataUrl;
+        updateLogoPreviews(); updateStampAvailability(); updatePreview();
+        showToast(label + ' berhasil disimpan!');
+    } catch (e) { showToast('Gagal menyimpan ' + label + ': ' + e.message, 'error'); }
+    finally { setLoading(false); }
+}
+
+function renderHistoryList() {
+    const el = $('admin-history-list');
+    if (!signedDocumentsLog.length) { el.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-4">Belum ada riwayat pengesahan.</p>'; return; }
+    el.innerHTML = signedDocumentsLog.map((l) => `
+        <div class="p-2.5 bg-emerald-50 border border-emerald-100 rounded-lg text-xs space-y-1">
+            <div class="flex justify-between font-bold text-emerald-800"><span>${esc(l.teacher)}</span><span class="text-[9px] text-slate-400 font-normal">${esc(l.date)}</span></div>
+            <div class="text-[10px] text-slate-500">${esc(l.type)}</div>
+            <div class="text-[9px] text-emerald-600 font-semibold">${esc(l.status || 'Disahkan')}</div>
+        </div>`).join('');
+}
+
+// =============================================================================
+// EKSPOR PNG (WYSIWYG: hasil = pratinjau di layar)
+// =============================================================================
+async function renderDocumentPNG() {
+    await document.fonts.ready;
+    const sigEmpty = currentMethod === 'draw' && !padHasInk;
+    const canvas = await html2canvas(docPaper, {
+        scale: 2,                       // 595x842 -> 1190x1684
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        scrollX: 0,
+        scrollY: -window.scrollY,
+        onclone: (doc) => {
+            const paper = doc.getElementById('document-paper');
+            paper.style.boxShadow = 'none';
+            doc.querySelectorAll('.drag-label').forEach((n) => n.remove());
+            ['draggable-signature', 'draggable-stamp'].forEach((id) => {
+                const n = doc.getElementById(id);
+                if (n) { n.style.border = 'none'; n.style.background = 'transparent'; }
+            });
+            if (sigEmpty) doc.getElementById('draggable-signature').style.display = 'none';
+        }
+    });
+    return canvas.toDataURL('image/png');
+}
+
+function triggerDownload(dataUrl, nama) {
+    const a = document.createElement('a');
+    a.download = `Sahkan_Modul_${String(nama).replace(/[^A-Za-z0-9]+/g, '_')}.png`;
+    a.href = dataUrl;
+    a.click();
+}
+
+async function downloadDocumentLocal() {
+    if (!$('input-nama').value) { showToast('Pilih guru terlebih dahulu.', 'error'); return; }
+    setLoading(true, 'Membuat PNG...', 'Merender dokumen');
+    try {
+        triggerDownload(await renderDocumentPNG(), $('input-nama').value);
+        showToast('Dokumen berhasil diunduh.');
+    } catch (e) { showToast('Gagal membuat dokumen: ' + e.message, 'error'); }
+    finally { setLoading(false); }
+}
+
+async function approveDocumentAction() {
+    const nama = $('input-nama').value;
+    const nip = $('input-nip-guru').value || '-';
+    const kelas = $('input-kelas') ? $('input-kelas').value : '';
+    const periode = $('input-periode').value.trim();
+
+    if (!nama) { showToast('Pilih guru terlebih dahulu.', 'error'); return; }
+    if (documentSource === 'system' && !periode) { showToast('Isi Tahun Ajaran / Semester terlebih dahulu.', 'error'); return; }
+    if (documentSource === 'custom' && !customDocImageSrc) { showToast('Unggah gambar dokumen terlebih dahulu.', 'error'); return; }
+    if (currentMethod === 'draw' && !padHasInk) { showToast('Tanda tangan Kepala Sekolah belum dibuat.', 'error'); return; }
+
+    setLoading(true, 'Sedang Mengesahkan...', 'Membuat gambar & menyimpan ke Google Drive / Sheets');
+    let dataUrl;
+    try {
+        dataUrl = await renderDocumentPNG();
+        const res = await api('saveApprovedDocument', { nip, nama, kelas, periode: periode || '-', imageBase64: dataUrl });
+        signedDocumentsLog = res.logs || [];
+        renderHistoryList();
+        fetchTeacherDocuments();
+        setLoading(false);
+        showToast('Pengesahan berhasil! Tersimpan di Spreadsheet SMAN 1 Parung.');
+        if (confirm('Dokumen berhasil disahkan. Unduh salinan PNG sekarang?')) triggerDownload(dataUrl, nama);
+    } catch (e) {
+        setLoading(false);
+        showToast('Gagal mengesahkan: ' + e.message, 'error');
+    }
+}
+
+function resetApp() {
+    if (!confirm('Reset form pengesahan? Data yang belum disahkan akan hilang.')) return;
+    customDocImageSrc = '';
+    $('input-periode').value = '';
+    $('input-signature-name').value = '';
+    $('toggle-stamp').checked = false;
+    isStampActive = false;
+    dragStamp.classList.add('hidden');
+    $('section-stamp-options').classList.add('hidden');
+    dragSig.style.left = '40px'; dragSig.style.top = '682px';
+    dragStamp.style.left = '150px'; dragStamp.style.top = '660px';
+    setDocumentSource('system');
+    toggleSignatureMethod('draw');
+    clearSignaturePad();
+    setDefaultDate();
+    if (teachers.length) selectTeacher(teachers[0].id);
+    showToast('Form berhasil direset.');
+}
+
+// =============================================================================
+// INISIALISASI
+// =============================================================================
+function applyInitialData(data) {
+    const c = data.config || {};
+    adminConfig.kepsekName = c.kepsekName || adminConfig.kepsekName;
+    adminConfig.kepsekNip = c.kepsekNip || adminConfig.kepsekNip;
+    logoKiriSrc = c.logoKiriSrc || '';
+    logoKananSrc = c.logoKananSrc || '';
+    uploadedStampSrc = c.stampSrc || '';
+    teachers = Array.isArray(data.teachers) ? data.teachers : [];
+    signedDocumentsLog = Array.isArray(data.logs) ? data.logs : [];
+
+    updateLogoPreviews();
+    updateStampAvailability();
+    populateMainTeacherDropdown();
+    renderTeachersList();
+    renderHistoryList();
+    if (teachers.length) selectTeacher(teachers[0].id); else updatePreview();
+}
+
+async function initApp() {
+    refreshIcons();
+    populateKategori();
+    setDefaultDate();
+    setDocumentSource('system');
+    toggleTeacherInputMode('single');
+    selectSignatureFont(1);
+    toggleSignatureMethod('draw');
+    resizeCanvasPad();
+    setupSignaturePad();
+    makeDraggable(dragSig);
+    makeDraggable(dragStamp);
+    syncDrawingToTemplate(false);
+
+    try {
+        applyInitialData(await api('getInitialData'));
+    } catch (e) {
+        showToast('Gagal memuat data: ' + e.message, 'error');
+        renderTeachersList(); renderHistoryList(); updatePreview();
+    } finally {
+        setLoading(false);
+    }
+}
+
+window.addEventListener('DOMContentLoaded', initApp);
+window.addEventListener('resize', resizeCanvasPad);
+</script>
+</body>
+</html>
